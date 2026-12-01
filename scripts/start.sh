@@ -1,5 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Container startup will be added in week 2.
-docker --version
+project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+env_file="$project_dir/.env"
+container="sis-postgres"
+volume="sis-postgres-data"
+created_container=false
+
+# Bash calls this function through the EXIT trap.
+# shellcheck disable=SC2329
+cleanup() {
+    local exit_code=$?
+    if (( exit_code != 0 )) && [[ "$created_container" == true ]]; then
+        docker rm -f "$container" >/dev/null || true
+    fi
+}
+trap cleanup EXIT
+
+if [[ ! -f "$env_file" ]]; then
+    echo "Missing .env. Copy .env.example and set a local password." >&2
+    exit 1
+fi
+
+docker volume create "$volume" >/dev/null
+
+if docker container inspect "$container" >/dev/null 2>&1; then
+    docker start "$container" >/dev/null
+else
+    docker run -d \
+        --name "$container" \
+        --env-file "$env_file" \
+        --mount "type=volume,source=$volume,target=/var/lib/postgresql" \
+        postgres:latest >/dev/null
+    created_container=true
+fi
+
+for ((attempt = 1; attempt <= 30; attempt++)); do
+    if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
+        echo "PostgreSQL is ready."
+        exit 0
+    fi
+    sleep 1
+done
+
+echo "PostgreSQL did not become ready after 30 attempts." >&2
+exit 1
