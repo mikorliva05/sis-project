@@ -4,6 +4,7 @@ set -euo pipefail
 project_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 env_file="$project_dir/.env"
 container="sis-postgres"
+network="sis-network"
 volume="sis-postgres-data"
 created_container=false
 
@@ -22,13 +23,22 @@ if [[ ! -f "$env_file" ]]; then
     exit 1
 fi
 
+if ! docker network inspect "$network" >/dev/null 2>&1; then
+    docker network create --driver bridge "$network" >/dev/null
+fi
+
 docker volume create "$volume" >/dev/null
 
 if docker container inspect "$container" >/dev/null 2>&1; then
     docker start "$container" >/dev/null
+    attached="$(docker inspect --format '{{if index .NetworkSettings.Networks "sis-network"}}yes{{end}}' "$container")"
+    if [[ "$attached" != yes ]]; then
+        docker network connect "$network" "$container"
+    fi
 else
     docker run -d \
         --name "$container" \
+        --network "$network" \
         --env-file "$env_file" \
         --mount "type=volume,source=$volume,target=/var/lib/postgresql" \
         postgres:latest >/dev/null
