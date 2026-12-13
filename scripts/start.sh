@@ -48,6 +48,20 @@ fi
 for ((attempt = 1; attempt <= 30; attempt++)); do
     if docker exec "$container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
         echo "PostgreSQL is ready."
+
+        docker build -f "$project_dir/DockerFile" -t sis-project-app:dev "$project_dir"
+
+        docker run --rm --name sis-app \
+            --network "$network" \
+            --env-file "$env_file" \
+            -e "PGHOST=$container" \
+            -e PGUSER=postgres \
+            -e PGDATABASE=postgres \
+            -e PGCONNECT_TIMEOUT=5 \
+            --entrypoint sh \
+            sis-project-app:dev \
+            -c 'PGPASSWORD="$POSTGRES_PASSWORD" exec /app/build/sis db-check'
+
         exit 0
     fi
     sleep 1
