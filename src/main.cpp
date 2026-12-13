@@ -4,22 +4,119 @@
 
 #include <pqxx/pqxx>
 
+#include <charconv>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+
 int main(int argc, char* argv[]) {
-    if (argc != 2 || std::string_view{argv[1]} != "db-check") {
-        std::cerr << "Usage: sis db-check\n";
+    const std::string_view command = argc > 1 ? argv[1] : "";
+    if (!((command == "db-check" || command == "list") && argc == 2)
+        && !(command == "add" && argc == 12)) {
+        std::cerr << "Usage:\n"
+                  << "  sis db-check\n"
+                  << "  sis list\n"
+                  << "  sis add --id ID --name NAME --surname SURNAME "
+                     "--dept DEPARTMENT --email EMAIL\n";
         return 2;
+    }
+
+    std::unordered_map<std::string, std::string> fields;
+    std::int64_t id = 0;
+
+    if (command == "add") {
+        for (int i = 2; i < argc; i += 2) {
+            const std::string_view flag = argv[i];
+            if (flag != "--id" && flag != "--name" && flag != "--surname"
+                && flag != "--dept" && flag != "--email") {
+                std::cerr << "Unknown option: " << flag << '\n';
+                return 2;
+            }
+
+            const std::string value = argv[i + 1];
+            if (value.find_first_not_of(" \t\r\n") == std::string::npos
+                || !fields.emplace(std::string{flag}, value).second) {
+                std::cerr << "Empty or repeated option: " << flag << '\n';
+                return 2;
+            }
+        }
+
+        const std::string& id_text = fields.at("--id");
+        const char* end = id_text.data() + id_text.size();
+        const auto parsed = std::from_chars(id_text.data(), end, id);
+        if (parsed.ec != std::errc{} || parsed.ptr != end || id <= 0) {
+            std::cerr << "Student ID must be a positive integer.\n";
+            return 2;
+        }
+
+        const std::string& email = fields.at("--email");
+        const auto at = email.find('@');
+        if (at == std::string::npos || at == 0 || at + 1 == email.size()
+            || email.find('@', at + 1) != std::string::npos
+            || email.find_first_of(" \t\r\n") != std::string::npos) {
+            std::cerr << "Enter an email address in the form name@domain.\n";
+            return 2;
+        }
     }
 
     try {
         pqxx::connection connection{""};
         pqxx::work transaction{connection};
-        const auto result = transaction.exec1("SELECT 1");
+
+        if (command == "db-check") {
+            const auto result = transaction.exec1("SELECT 1");
+            transaction.commit();
+            std::cout << "connection_ok: " << result[0].as<int>() << '\n';
+            return 0;
+        }
+
+        transaction.exec(R"sql(
+            CREATE TABLE IF NOT EXISTS students (
+                id BIGINT PRIMARY KEY CHECK (id > 0),
+                name TEXT NOT NULL,
+                surname TEXT NOT NULL,
+                department TEXT NOT NULL,
+                email TEXT NOT NULL
+            )
+        )sql");
+
+        if (command == "add") {
+            transaction.exec_params(
+                "INSERT INTO students (id, name, surname, department, email) "
+                "VALUES ($1, $2, $3, $4, $5)",
+                id,
+                fields.at("--name"),
+                fields.at("--surname"),
+                fields.at("--dept"),
+                fields.at("--email"));
+            transaction.commit();
+            std::cout << "Student " << id << " added.\n";
+            return 0;
+        }
+
+        const auto students = transaction.exec(R"sql(
+            SELECT id, name, surname, department, email
+            FROM students
+            ORDER BY id
+        )sql");
         transaction.commit();
 
-        std::cout << "connection_ok: " << result[0].as<int>() << '\n';
+        if (students.empty()) {
+            std::cout << "No students found.\n";
+            return 0;
+        }
+
+        std::cout << "ID\tName\tSurname\tDepartment\tEmail\n";
+        for (const auto& student : students) {
+            std::cout << student[0].c_str() << '\t'
+                      << student[1].c_str() << '\t'
+                      << student[2].c_str() << '\t'
+                      << student[3].c_str() << '\t'
+                      << student[4].c_str() << '\n';
+        }
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "Database check failed: " << error.what() << '\n';
+        std::cerr << "Database operation failed: " << error.what() << '\n';
         return 1;
     }
 }
