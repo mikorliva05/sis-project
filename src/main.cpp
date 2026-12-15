@@ -1,11 +1,11 @@
+#include "validation.hpp"
+
 #include <exception>
 #include <iostream>
 #include <string_view>
-#include <system_error>
 
 #include <pqxx/pqxx>
 
-#include <charconv>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
@@ -59,24 +59,15 @@ int main(int argc, char* argv[]) {
             return 2;
         }
 
-        const auto& id_text = id_option->second;
-        const char* end = id_text.data() + id_text.size();
-        const auto parsed = std::from_chars(id_text.data(), end, id);
-        if (parsed.ec != std::errc{} || parsed.ptr != end || id <= 0) {
-            std::cerr << "Student ID must be a positive integer.\n";
-            return 2;
+            if (!sis::parse_student_id(id_option->second, id)) {
+                std::cerr << "Student ID must be a positive integer.\n";
+                return 2;
         }
 
         const auto email_option = fields.find("--email");
-        if (email_option != fields.end()) {
-            const auto& email = email_option->second;
-            const auto at = email.find('@');
-            if (at == std::string::npos || at == 0 || at + 1 == email.size()
-                || email.find('@', at + 1) != std::string::npos
-                || email.find_first_of(" \t\r\n") != std::string::npos) {
-                std::cerr << "Enter an email address in the form name@domain.\n";
-                return 2;
-            }
+        if (email_option != fields.end() && !sis::is_valid_email(email_option->second)) {
+            std::cerr << "Enter an email address in the form name@domain.\n";
+            return 2;
         }
     }
     

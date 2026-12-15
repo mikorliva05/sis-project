@@ -8,7 +8,7 @@ WORKDIR /app
 COPY CMakeLists.txt .
 COPY src/ src/
 
-RUN cmake -S . -B build \
+RUN cmake -S . -B build -DBUILD_TESTING=OFF \
     && cmake --build build
 
 ENTRYPOINT ["/app/build/sis"]
