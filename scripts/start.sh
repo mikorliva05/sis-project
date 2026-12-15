@@ -9,7 +9,7 @@ volume="sis-postgres-data"
 created_container=false
 
 # Bash calls this function through the EXIT trap.
-# shellcheck disable=SC2329
+# shellcheck disable=SC2317,SC2329
 cleanup() {
     local exit_code=$?
     if (( exit_code != 0 )) && [[ "$created_container" == true ]]; then
