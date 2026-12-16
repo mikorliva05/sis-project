@@ -9,6 +9,14 @@ SIS is a C++17 command-line application for managing student records in PostgreS
 - The application reaches PostgreSQL by container name on the `sis-network` Docker bridge network.
 - PostgreSQL stores its data in the `sis-postgres-data` named volume.
 
+## Docker Hub
+
+The application image is available on [Docker Hub](https://hub.docker.com/r/denizmercan/sis-project-app). It is published for `linux/amd64` with the `v1.0` and `latest` tags.
+
+```bash
+docker pull denizmercan/sis-project-app:v1.0
+```
+
 ## Getting started
 
 Follow [INSTALL.md](INSTALL.md) to configure and start SIS. See [MANUAL.md](MANUAL.md) for the command reference, examples, and publishing instructions.
