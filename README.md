@@ -1,10 +1,32 @@
 # Student Information System
 
-An individual System Programming term project for a C++ command-line
-student information system backed by PostgreSQL.
+SIS is a C++17 command-line application for managing student records in PostgreSQL. It supports adding, listing, updating, and deleting students. The application uses libpqxx for database access and CMake for builds.
 
-## Project plan
+## Architecture
 
-- Add, list, update, and delete student records from the command line.
-- Run the application and PostgreSQL in separate Docker containers.
-- Manage the containers with Bash scripts.
+- The application runs in the `sis-project-app:dev` Docker image.
+- The `sis-postgres` container runs the official `postgres:latest` image.
+- The application reaches PostgreSQL by container name on the `sis-network` Docker bridge network.
+- PostgreSQL stores its data in the `sis-postgres-data` named volume.
+
+## Getting started
+
+Follow [INSTALL.md](INSTALL.md) to configure and start SIS. See [MANUAL.md](MANUAL.md) for the command reference, examples, and publishing instructions.
+
+## Testing
+
+Run these commands from the repository root. The Docker integration suite uses its own temporary PostgreSQL container and network.
+
+```bash
+cmake -S . -B build -DBUILD_TESTING=ON
+cmake --build build
+ctest --test-dir build --output-on-failure
+sudo bash tests/integration.sh
+shellcheck scripts/*.sh
+```
+
+GitHub Actions builds the application and runs the unit and integration tests on pull requests targeting `develop` or `main` and on pushes to those branches.
+
+## License
+
+This project is distributed under the [MIT License](LICENSE).
