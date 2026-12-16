@@ -78,6 +78,7 @@ int main(int argc, char* argv[]) {
         if (command == "db-check") {
             const auto result = transaction.exec1("SELECT 1");
             transaction.commit();
+            std::clog << "[INFO] db-check succeeded\n";
             std::cout << "connection_ok: " << result[0].as<int>() << '\n';
             return 0;
         }
@@ -102,6 +103,7 @@ int main(int argc, char* argv[]) {
                 fields.at("--dept"),
                 fields.at("--email"));
             transaction.commit();
+            std::clog << "[INFO] add succeeded for student " << id << '\n';
             std::cout << "Student " << id << " added.\n";
             return 0;
         }
@@ -135,6 +137,7 @@ int main(int argc, char* argv[]) {
             }
 
             transaction.commit();
+            std::clog << "[INFO] " << command << " succeeded for student " << id << '\n';
             std::cout << "Student " << id
                       << (update ? " updated.\n" : " deleted.\n");
             return 0;
@@ -146,6 +149,8 @@ int main(int argc, char* argv[]) {
             ORDER BY id
         )sql");
         transaction.commit();
+
+        std::clog << "[INFO] list returned " << students.size() << " record(s)\n";
 
         if (students.empty()) {
             std::cout << "No students found.\n";
@@ -162,7 +167,8 @@ int main(int argc, char* argv[]) {
         }
         return 0;
     } catch (const std::exception& error) {
-        std::cerr << "Database operation failed: " << error.what() << '\n';
+        std::cerr << "[ERROR] " << command << ": Database operation failed: "
+          << error.what() << '\n';
         return 1;
     }
 }
