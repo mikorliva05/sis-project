@@ -7,6 +7,7 @@ RUN apt-get update \
 WORKDIR /app
 COPY CMakeLists.txt .
 COPY src/ src/
+COPY include/ include/
 
 RUN cmake -S . -B build -DBUILD_TESTING=OFF \
     && cmake --build build
